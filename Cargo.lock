@@ -99,6 +99,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aoc-2026"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aoc-common",
+]
+
+[[package]]
 name = "aoc-common"
 version = "0.1.0"
 dependencies = [
@@ -113,6 +121,7 @@ dependencies = [
  "anyhow",
  "aoc-2022",
  "aoc-2025",
+ "aoc-2026",
  "aoc-common",
  "clap",
 ]

@@ -7,6 +7,7 @@ use clap::Parser;
 const YEARS: &[(&str, SolutionProvider)] = &[
     ("2022", aoc_2022::get_solution),
     ("2025", aoc_2025::get_solution),
+    ("2026", aoc_2026::get_solution),
 ];
 
 #[derive(Parser, Debug)]

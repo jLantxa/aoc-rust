@@ -20,5 +20,6 @@ path = "utils/setup.rs"
 aoc-common = { path = "crates/aoc-common" }
 aoc-2022 = { path = "crates/aoc-2022" }
 aoc-2025 = { path = "crates/aoc-2025" }
+aoc-2026 = { path = "crates/aoc-2026" }
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }

@@ -1,0 +1,8 @@
+[package]
+name = "aoc-2026"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aoc-common = { path = "../aoc-common" }
+anyhow = "1.0.100"
