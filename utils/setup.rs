@@ -74,11 +74,42 @@ fn year_lib(day: u8) -> String {
     )
 }
 
+fn line_ending(source: &str) -> &'static str {
+    if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
+fn with_line_ending(text: &str, source: &str) -> String {
+    text.replace('\n', line_ending(source))
+}
+
+/// Compare a whole line without depending on its indentation or line ending.
+fn contains_line(source: &str, line: &str) -> bool {
+    let line = line.trim();
+    source.lines().any(|existing| existing.trim() == line)
+}
+
+/// Byte offset immediately after the given section header's line.
+fn after_section(source: &str, section: &str) -> Option<usize> {
+    let mut offset = 0;
+    for line in source.split_inclusive('\n') {
+        if line.trim_end_matches(['\r', '\n']).trim() == section {
+            return Some(offset + line.len());
+        }
+        offset += line.len();
+    }
+    None
+}
+
 fn insert_before(source: &mut String, marker: &str, text: &str) -> Result<()> {
     let pos = source
         .find(marker)
         .with_context(|| format!("Could not find {marker:?} in generated source"))?;
-    source.insert_str(pos, text);
+    let text = with_line_ending(text, source);
+    source.insert_str(pos, &text);
     Ok(())
 }
 
@@ -88,7 +119,7 @@ fn register_day(lib_path: &Path, day: u8) -> Result<()> {
     let mut updated = original.clone();
 
     let module = format!("day{day:02}");
-    if !updated.contains(&format!("mod {module};")) {
+    if !contains_line(&updated, &format!("mod {module};")) {
         insert_before(
             &mut updated,
             "pub fn get_solution",
@@ -97,7 +128,7 @@ fn register_day(lib_path: &Path, day: u8) -> Result<()> {
     }
 
     let arm = format!("        {day} => Some(({module}::part1, {module}::part2)),\n");
-    if !updated.contains(&arm) {
+    if !contains_line(&updated, &arm) {
         insert_before(&mut updated, "        _ => None,", &arm)?;
     }
 
@@ -115,20 +146,14 @@ fn register_dependency(manifest_path: &Path, year: &str) -> Result<()> {
         .with_context(|| format!("Could not read {}", manifest_path.display()))?;
     let dependency = format!("aoc-{year} = {{ path = \"crates/aoc-{year}\" }}\n");
 
-    if original.contains(&dependency) {
+    if contains_line(&original, &dependency) {
         return Ok(());
     }
 
     let mut updated = original.clone();
-    let marker = "[dependencies]\n";
-    let pos = updated.find(marker).with_context(|| {
-        format!(
-            "No {} section in {}",
-            marker.trim(),
-            manifest_path.display()
-        )
-    })? + marker.len();
-    updated.insert_str(pos, &dependency);
+    let pos = after_section(&updated, "[dependencies]")
+        .with_context(|| format!("No [dependencies] section in {}", manifest_path.display()))?;
+    updated.insert_str(pos, &with_line_ending(&dependency, &updated));
     std::fs::write(manifest_path, updated)
         .with_context(|| format!("Could not update {}", manifest_path.display()))?;
     println!("Registered aoc-{year} in {}", manifest_path.display());
@@ -141,7 +166,7 @@ fn register_year(main_path: &Path, year: &str) -> Result<()> {
         .with_context(|| format!("Could not read {}", main_path.display()))?;
     let entry = format!("    (\"{year}\", aoc_{year}::get_solution),\n");
 
-    if original.contains(&entry) {
+    if contains_line(&original, &entry) {
         return Ok(());
     }
 
@@ -183,6 +208,5 @@ fn main() -> Result<()> {
     register_dependency(Path::new("Cargo.toml"), &args.year)?;
     register_year(Path::new("src/main.rs"), &args.year)?;
 
-    println!("Ready to solve {} day {}!", args.year, args.day);
     Ok(())
 }
