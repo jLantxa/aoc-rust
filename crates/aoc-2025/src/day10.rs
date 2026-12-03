@@ -177,7 +177,7 @@ impl Machine {
 
         let zero = Int::from_i64(0);
         for s_var in s_vars.iter() {
-            opt.assert(&s_var.ge(&zero));
+            opt.assert(s_var.ge(&zero));
         }
 
         for j in 0..num_counters {
@@ -200,7 +200,7 @@ impl Machine {
 
             let rhs = Int::from_i64(target_joltage);
 
-            opt.assert(&sum_contributions.eq(&rhs));
+            opt.assert(sum_contributions.eq(&rhs));
         }
 
         let s_vars_refs: Vec<&Int> = s_vars.iter().collect();

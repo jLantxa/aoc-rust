@@ -7,8 +7,9 @@ type Size = u64;
 pub(crate) fn part1(input: &str) -> Result<String> {
     let directory_sizes = process_commands(input)?;
     let sum: Size = directory_sizes
-        .iter()
-        .filter_map(|(_dir, size)| if *size <= 100_000 { Some(size) } else { None })
+        .values()
+        .copied()
+        .filter(|size| *size <= 100_000)
         .sum();
     Ok(sum.to_string())
 }
