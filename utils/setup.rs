@@ -5,17 +5,29 @@ use clap::Parser;
 
 const DAY_TEMPLATE: &str = r#"use anyhow::{Result, bail};
 
-pub(crate) fn part1(input: &str) -> Result<String> {
+pub(crate) fn part1(_input: &str) -> Result<String> {
     bail!("Unimplemented");
 }
 
-pub(crate) fn part2(input: &str) -> Result<String> {
+pub(crate) fn part2(_input: &str) -> Result<String> {
     bail!("Unimplemented");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "not implemented]
+    fn test_part1() {
+        todo!()
+    }
+
+    #[test]
+    #[ignore = "not implemented]
+    fn test_part2() {
+        todo!()
+    }
 }
 "#;
 

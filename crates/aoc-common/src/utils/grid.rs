@@ -27,6 +27,11 @@ pub const DIRECTIONS_4: [(isize, isize); 4] = [
     (1, 0),  // Right
 ];
 
+/// Returns the Manhattan distance between two `(x, y)` coordinates.
+pub fn manhattan(a: (usize, usize), b: (usize, usize)) -> usize {
+    a.0.abs_diff(b.0) + a.1.abs_diff(b.1)
+}
+
 /// A general-purpose 2D grid structure backed by a single `Vec<T>` in row-major order.
 /// Coordinates are accessed as `(column, row)` or `(x, y)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -343,12 +348,139 @@ impl<T: Default + Copy> Grid<T> {
     pub const fn height(&self) -> usize {
         self.height
     }
+
+    /// Returns `true` if `(i, j)` is inside the grid.
+    pub fn contains(&self, i: usize, j: usize) -> bool {
+        i < self.width && j < self.height
+    }
+
+    /// Returns an iterator over the rows, top to bottom.
+    pub fn rows(&self) -> impl Iterator<Item = &[T]> + '_ {
+        // `max(1)` keeps `chunks` from panicking on zero-width grids.
+        self.data.chunks(self.width.max(1))
+    }
+
+    /// Returns a mutable iterator over the rows, top to bottom.
+    pub fn rows_mut(&mut self) -> impl Iterator<Item = &mut [T]> + '_ {
+        self.data.chunks_mut(self.width.max(1))
+    }
+
+    /// Returns an iterator over the values in column `i`, top to bottom.
+    pub fn column(&self, i: usize) -> impl Iterator<Item = &T> + '_ {
+        assert!(
+            i < self.width,
+            "Column index out of bounds: {} >= {}",
+            i,
+            self.width
+        );
+        self.data.iter().skip(i).step_by(self.width)
+    }
+
+    /// Returns an iterator over all values in row-major order.
+    pub fn values(&self) -> std::slice::Iter<'_, T> {
+        self.data.iter()
+    }
+
+    /// Returns a mutable iterator over all values in row-major order.
+    pub fn values_mut(&mut self) -> std::slice::IterMut<'_, T> {
+        self.data.iter_mut()
+    }
+
+    /// Returns the coordinates of the first element matching `predicate`.
+    pub fn find<F>(&self, mut predicate: F) -> Option<(usize, usize)>
+    where
+        F: FnMut(&T) -> bool,
+    {
+        self.iter()
+            .find_map(|(coords, value)| predicate(value).then_some(coords))
+    }
+
+    /// Returns the coordinates of the first element equal to `value`.
+    pub fn find_value(&self, value: T) -> Option<(usize, usize)>
+    where
+        T: PartialEq,
+    {
+        self.find(|v| *v == value)
+    }
+
+    /// Returns the coordinates of every element matching `predicate`.
+    pub fn positions<F>(&self, mut predicate: F) -> Vec<(usize, usize)>
+    where
+        F: FnMut(&T) -> bool,
+    {
+        self.iter()
+            .filter_map(|(coords, value)| predicate(value).then_some(coords))
+            .collect()
+    }
+
+    /// Returns the coordinates of the 4 neighbors (excluding diagonals).
+    ///
+    /// Unlike [`neighbors_4`](Self::neighbors_4), this does not borrow the
+    /// element values, which is convenient when the grid is also mutated
+    /// during traversal.
+    pub fn neighbors_4_coords(
+        &self,
+        i: usize,
+        j: usize,
+    ) -> impl Iterator<Item = (usize, usize)> + '_ {
+        DIRECTIONS_4
+            .iter()
+            .filter_map(move |&(di, dj)| self.next_coords(i as isize, j as isize, di, dj))
+    }
+
+    /// Returns the coordinates of the 8 neighbors (including diagonals).
+    pub fn neighbors_8_coords(
+        &self,
+        i: usize,
+        j: usize,
+    ) -> impl Iterator<Item = (usize, usize)> + '_ {
+        DIRECTIONS_8
+            .iter()
+            .filter_map(move |&(di, dj)| self.next_coords(i as isize, j as isize, di, dj))
+    }
+
+    /// Returns a new grid with `f` applied to every element.
+    pub fn map<U, F>(&self, f: F) -> Grid<U>
+    where
+        U: Default + Copy,
+        F: FnMut(&T) -> U,
+    {
+        Grid {
+            width: self.width,
+            height: self.height,
+            data: self.data.iter().map(f).collect(),
+        }
+    }
+
+    /// Creates one grid per blank-line-separated region of `input`.
+    ///
+    /// Unlike [`from_input_with`](Self::from_input_with), this keeps regions
+    /// separate instead of joining them into a single (usually invalid) grid.
+    /// Both `\n` and `\r\n` line endings are supported.
+    pub fn from_regions_with<F>(input: &str, mapper: F) -> Result<Vec<Self>>
+    where
+        F: Fn(char) -> T,
+    {
+        let normalized = input.replace("\r\n", "\n");
+
+        normalized
+            .split("\n\n")
+            .map(str::trim)
+            .filter(|region| !region.is_empty())
+            .map(|region| Self::from_input_with(region, &mapper))
+            .collect()
+    }
 }
 
 // Custom implementation for Grid<char> for convenience
 impl Grid<char> {
     pub fn from_input(input: &str) -> Result<Self> {
         Self::from_input_with(input, |c| c)
+    }
+
+    /// Creates one `Grid<char>` per blank-line-separated region of `input`.
+    pub fn from_input_regions(input: &str) -> Result<Vec<Self>> {
+        Self::from_regions_with(input, |c| c)
     }
 }
 
@@ -393,6 +525,26 @@ impl<T: Default + Copy> IntoIterator for Grid<T> {
 
     fn into_iter(self) -> Self::IntoIter {
         self.data.into_iter()
+    }
+}
+
+// `for ((i, j), &value) in &grid { ... }`
+impl<'a, T: Default + Copy> IntoIterator for &'a Grid<T> {
+    type Item = ((usize, usize), &'a T);
+    type IntoIter = GridIterator<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+// `for ((i, j), value) in &mut grid { ... }`
+impl<'a, T: Default + Copy> IntoIterator for &'a mut Grid<T> {
+    type Item = ((usize, usize), &'a mut T);
+    type IntoIter = GridMutIterator<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
     }
 }
 
@@ -444,5 +596,85 @@ mod tests {
 
         assert_eq!(grid[(0, 0)], 20);
         assert_eq!(grid[(1, 0)], 30);
+    }
+
+    #[test]
+    fn test_rows_and_column() {
+        let mut grid = Grid::new(3, 2);
+        for (n, value) in grid.values_mut().enumerate() {
+            *value = n as i32;
+        }
+        // Data is [0, 1, 2, 3, 4, 5].
+
+        let rows: Vec<Vec<i32>> = grid.rows().map(|row| row.to_vec()).collect();
+        assert_eq!(rows, vec![vec![0, 1, 2], vec![3, 4, 5]]);
+
+        let column: Vec<i32> = grid.column(1).copied().collect();
+        assert_eq!(column, vec![1, 4]);
+
+        for row in grid.rows_mut() {
+            row.reverse();
+        }
+        assert_eq!(grid[(0, 0)], 2);
+        assert_eq!(grid[(0, 1)], 5);
+    }
+
+    #[test]
+    fn test_neighbors_coords_find_and_positions() {
+        let mut grid = Grid::new(3, 3);
+        grid[(1, 1)] = 7;
+
+        let neighbors: Vec<(usize, usize)> = grid.neighbors_4_coords(1, 1).collect();
+        assert_eq!(neighbors, vec![(1, 0), (1, 2), (0, 1), (2, 1)]);
+
+        let diagonal_neighbors: Vec<(usize, usize)> = grid.neighbors_8_coords(1, 1).collect();
+        assert_eq!(diagonal_neighbors.len(), 8);
+
+        assert_eq!(grid.find_value(7), Some((1, 1)));
+        assert_eq!(grid.find(|v| *v == 7), Some((1, 1)));
+        assert_eq!(grid.positions(|v| *v == 0).len(), 8);
+        assert!(grid.contains(2, 2));
+        assert!(!grid.contains(3, 2));
+    }
+
+    #[test]
+    fn test_into_iterator_for_references() {
+        let mut grid = Grid::new(2, 2);
+        grid[(0, 0)] = 1;
+        grid[(1, 0)] = 2;
+        grid[(0, 1)] = 3;
+        grid[(1, 1)] = 4;
+
+        let sum: i32 = (&grid).into_iter().map(|(_, &value)| value).sum();
+        assert_eq!(sum, 10);
+
+        for ((_, _), value) in &mut grid {
+            *value *= 2;
+        }
+        assert_eq!(grid[(1, 1)], 8);
+    }
+
+    #[test]
+    fn test_map_and_manhattan() {
+        let grid = Grid::<i32>::new_with(2, 2, 3);
+        let doubled = grid.map(|value| *value * 2);
+
+        assert_eq!(doubled[(0, 0)], 6);
+        assert_eq!(doubled[(1, 1)], 6);
+        assert_eq!(manhattan((0, 0), (3, 4)), 7);
+    }
+
+    #[test]
+    fn test_from_input_regions() -> Result<()> {
+        let input = "##\r\n#@\r\n\r\n##\r\nS#\r\n";
+        let regions = Grid::from_input_regions(input)?;
+
+        assert_eq!(regions.len(), 2);
+        assert_eq!(regions[0].width(), 2);
+        assert_eq!(regions[0].height(), 2);
+        assert_eq!(regions[0][(1, 1)], '@');
+        assert_eq!(regions[1][(0, 1)], 'S');
+
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 
 use aoc_common::utils::grid::Grid;
 
@@ -117,24 +117,41 @@ fn masks_from_board(board: &Board) -> (isize, isize, Vec<u8>) {
 }
 
 fn loop_ok(w: isize, h: isize, m: &[u8], total: usize) -> bool {
-    let Some(start) = m.iter().position(|&v| v != 0) else { return false; };
+    let Some(start) = m.iter().position(|&v| v != 0) else {
+        return false;
+    };
     let (sx, sy) = ((start % w as usize) as isize, (start / w as usize) as isize);
-    let Some(si) = (0..6).find(|&k| m[start] == (1u8 << k)) else { return false; };
-    let Some(d0) = (0..4).find(|&d| SHAPES[si].1[d]) else { return false; };
+    let Some(si) = (0..6).find(|&k| m[start] == (1u8 << k)) else {
+        return false;
+    };
+    let Some(d0) = (0..4).find(|&d| SHAPES[si].1[d]) else {
+        return false;
+    };
     let (mut px, mut py, mut cx, mut cy) = (sx, sy, sx + DIRS[d0].0, sy + DIRS[d0].1);
     let mut count = 1usize;
     while (cx, cy) != (sx, sy) {
-        if cx < 0 || cy < 0 || cx >= w || cy >= h { return false; }
+        if cx < 0 || cy < 0 || cx >= w || cy >= h {
+            return false;
+        }
         let i = idx(w, cx, cy);
-        let Some(si) = (0..6).find(|&k| m[i] == (1u8 << k)) else { return false; };
+        let Some(si) = (0..6).find(|&k| m[i] == (1u8 << k)) else {
+            return false;
+        };
         count += 1;
         let mut next = None;
         for d in 0..4 {
-            if !SHAPES[si].1[d] { continue; }
+            if !SHAPES[si].1[d] {
+                continue;
+            }
             let (nx, ny) = (cx + DIRS[d].0, cy + DIRS[d].1);
-            if (nx, ny) != (px, py) { next = Some((nx, ny)); break; }
+            if (nx, ny) != (px, py) {
+                next = Some((nx, ny));
+                break;
+            }
         }
-        let Some((nx, ny)) = next else { return false; };
+        let Some((nx, ny)) = next else {
+            return false;
+        };
         (px, py, cx, cy) = (cx, cy, nx, ny);
     }
     count == total
@@ -145,23 +162,38 @@ fn has_small_loop(w: isize, h: isize, m: &[u8], total: usize) -> bool {
     for y in 0..h {
         for x in 0..w {
             let i0 = idx(w, x, y);
-            if m[i0].count_ones() != 1 || seen[i0] { continue; }
+            if m[i0].count_ones() != 1 || seen[i0] {
+                continue;
+            }
             let (mut px, mut py, mut cx, mut cy) = (-1, -1, x, y);
             let mut count = 0usize;
             loop {
                 let ci = idx(w, cx, cy);
-                if m[ci].count_ones() != 1 || seen[ci] { break; }
+                if m[ci].count_ones() != 1 || seen[ci] {
+                    break;
+                }
                 seen[ci] = true;
                 count += 1;
-                let Some(si) = (0..6).find(|&k| m[ci] == (1u8 << k)) else { break; };
+                let Some(si) = (0..6).find(|&k| m[ci] == (1u8 << k)) else {
+                    break;
+                };
                 let mut next = None;
                 for d in 0..4 {
-                    if !SHAPES[si].1[d] { continue; }
+                    if !SHAPES[si].1[d] {
+                        continue;
+                    }
                     let (nx, ny) = (cx + DIRS[d].0, cy + DIRS[d].1);
-                    if (nx, ny) != (px, py) { next = Some((nx, ny)); break; }
+                    if (nx, ny) != (px, py) {
+                        next = Some((nx, ny));
+                        break;
+                    }
                 }
-                let Some((nx, ny)) = next else { break; };
-                if (nx, ny) == (x, y) { return count < total; }
+                let Some((nx, ny)) = next else {
+                    break;
+                };
+                if (nx, ny) == (x, y) {
+                    return count < total;
+                }
                 (px, py, cx, cy) = (cx, cy, nx, ny);
             }
         }
@@ -170,20 +202,34 @@ fn has_small_loop(w: isize, h: isize, m: &[u8], total: usize) -> bool {
 }
 
 fn search_loop(w: isize, h: isize, m: &mut [u8], total: usize) -> bool {
-    if !propagate(w, h, m) || has_small_loop(w, h, m, total) { return false; }
+    if !propagate(w, h, m) || has_small_loop(w, h, m, total) {
+        return false;
+    }
     let mut best: Option<(usize, u32)> = None;
     for (i, &mask) in m.iter().enumerate() {
         let c = mask.count_ones();
-        if c > 1 && best.is_none_or(|(_, b)| c < b) { best = Some((i, c)); if c == 2 { break; } }
+        if c > 1 && best.is_none_or(|(_, b)| c < b) {
+            best = Some((i, c));
+            if c == 2 {
+                break;
+            }
+        }
     }
-    let Some((i, _)) = best else { return loop_ok(w, h, m, total); };
+    let Some((i, _)) = best else {
+        return loop_ok(w, h, m, total);
+    };
     let opts = m[i];
     for si in 0..6u8 {
         let bit = 1u8 << si;
-        if opts & bit == 0 { continue; }
+        if opts & bit == 0 {
+            continue;
+        }
         let mut m2 = m.to_vec();
         m2[i] = bit;
-        if search_loop(w, h, &mut m2, total) { m.copy_from_slice(&m2); return true; }
+        if search_loop(w, h, &mut m2, total) {
+            m.copy_from_slice(&m2);
+            return true;
+        }
     }
     false
 }
