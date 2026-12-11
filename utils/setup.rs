@@ -18,13 +18,13 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "not implemented]
+    #[ignore = "not implemented"]
     fn test_part1() {
         todo!()
     }
 
     #[test]
-    #[ignore = "not implemented]
+    #[ignore = "not implemented"]
     fn test_part2() {
         todo!()
     }
