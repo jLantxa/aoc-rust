@@ -138,11 +138,7 @@ fn broadcast_heuristic(distances: &[Option<usize>], positions: &[usize]) -> Opti
     Some(worst)
 }
 
-fn simultaneous_step(
-    region: &Region,
-    positions: &[usize],
-    (dx, dy): (isize, isize),
-) -> Vec<usize> {
+fn simultaneous_step(region: &Region, positions: &[usize], (dx, dy): (isize, isize)) -> Vec<usize> {
     let width = region.width();
 
     let wanted: Vec<usize> = positions
@@ -151,8 +147,7 @@ fn simultaneous_step(
             let nx = (pos % width) as isize + dx;
             let ny = (pos / width) as isize + dy;
 
-            if region.is_within_bounds(nx, ny) && is_walkable(region[(nx as usize, ny as usize)])
-            {
+            if region.is_within_bounds(nx, ny) && is_walkable(region[(nx as usize, ny as usize)]) {
                 ny as usize * width + nx as usize
             } else {
                 pos

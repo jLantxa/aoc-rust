@@ -20,6 +20,8 @@ mod day09;
 
 mod day10;
 
+mod day11;
+
 pub fn get_solution(day: u8) -> Option<DailySolutions> {
     match day {
         1 => Some((day01::part1, day01::part2)),
@@ -32,6 +34,7 @@ pub fn get_solution(day: u8) -> Option<DailySolutions> {
         8 => Some((day08::part1, day08::part2)),
         9 => Some((day09::part1, day09::part2)),
         10 => Some((day10::part1, day10::part2)),
+        11 => Some((day11::part1, day11::part2)),
         _ => None,
     }
 }
